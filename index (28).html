@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jurassic World: Genome Labs - Evolution</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', 'Orbitron', sans-serif;
+            background: #020502; color: #e0e0e0; padding: 20px; overflow-x: hidden;
+            transition: background 2s ease;
+        }
+        
+        body.storming { background: #050515; }
+
+        #start-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #0a1a0a 0%, #000 100%);
+            z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .menu-box {
+            background: rgba(0,0,0,0.8); border: 2px solid #2d5a41; padding: 40px;
+            text-align: center; border-radius: 10px; box-shadow: 0 0 20px #4a9d6f;
+        }
+        .menu-btn {
+            display: block; width: 250px; padding: 15px; margin: 10px auto;
+            background: #111; color: #ffb703; border: 1px solid #ffb703;
+            font-family: Orbitron; cursor: pointer; transition: 0.3s;
+        }
+        .menu-btn:hover { background: #ffb703; color: #000; }
+
+        .container { max-width: 1400px; margin: 0 auto; display: none; }
+        header {
+            text-align: center; margin-bottom: 25px; padding: 20px;
+            background: linear-gradient(180deg, #0a1a0a 0%, #000 100%);
+            border: 1px solid #2d5a41; border-top: 4px solid #ffb703;
+            position: relative;
+        }
+
+        #storm-warning { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(20, 20, 100, 0.7); display: none; align-items: center; justify-content: center;
+            color: #00d4ff; font-family: Orbitron; font-size: 1.2em; text-shadow: 0 0 10px #00d4ff;
+            z-index: 10; pointer-events: none;
+        }
+
+        .level-container { background: #111; border: 1px solid #333; height: 30px; margin-bottom: 20px; position: relative; overflow: hidden; border-radius: 4px; }
+        #level-fill { background: linear-gradient(90deg, #4a9d6f, #a855f7); width: 0%; height: 100%; transition: 0.5s; }
+        #level-text { position: absolute; width: 100%; text-align: center; top: 50%; transform: translateY(-50%); font-family: Orbitron; font-size: 0.7em; color: #fff; text-shadow: 1px 1px #000; z-index: 5; }
+
+        .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 25px; }
+        .stat-card { background: #0a0a0a; padding: 12px; border: 1px solid #222; border-left: 4px solid #4a9d6f; }
+        .stat-card.amber-stat { border-left-color: #ffb703; }
+        .stat-card.sdna-stat { border-left-color: #f755a8; }
+        .stat-label { font-size: 0.6em; color: #666; text-transform: uppercase; letter-spacing: 2px; }
+        .stat-value { font-size: 1.1em; color: #fff; font-family: monospace; margin-top: 5px; }
+
+        .game-area { display: grid; grid-template-columns: 1fr 420px; gap: 20px; }
+        .park-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+        .enclosure { background: #0d120d; border: 2px solid #1a221a; position: relative; aspect-ratio: 1/1; overflow: hidden; cursor: zoom-in; }
+        .enclosure-label { position: absolute; top:0; left:0; width:100%; background:rgba(0,0,0,0.8); color:#ffb703; padding:6px; font-size:0.6em; z-index:10; display:flex; justify-content:space-between; }
+        canvas.dino-canvas { width: 100%; height: 100%; display: block; }
+        
+        .sidebar { background: #080808; border: 1px solid #222; display: flex; flex-direction: column; height: 780px; }
+        .tab-nav { display: grid; grid-template-columns: repeat(3, 1fr); background: #000; }
+        .tab-btn { padding: 10px; border: none; background: #111; color: #666; cursor: pointer; font-family: Orbitron; font-size: 0.5em; border-bottom: 2px solid transparent; }
+        .tab-btn.active { background: #1a1a1a; color: #ffb703; border-bottom: 2px solid #ffb703; }
+
+        .tab-content { padding: 15px; flex-grow: 1; overflow-y: auto; }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+
+        .group-header { background: #1a1a1a; color: #4a9d6f; padding: 8px; font-family: Orbitron; font-size: 0.6em; margin: 10px 0; border-left: 3px solid #4a9d6f; text-transform: uppercase; }
+
+        .mission-filter-nav { display: flex; gap: 5px; margin-bottom: 15px; }
+        .filter-btn { flex: 1; background: #222; border: 1px solid #444; color: #aaa; font-size: 0.5em; padding: 5px; cursor: pointer; font-family: Orbitron; transition: 0.3s; }
+        .filter-btn.active { border-color: #ffb703; color: #fff; background: #333; }
+
+        .shop-item { background: #111; padding: 10px; margin-bottom: 8px; border: 1px solid #222; position: relative; }
+        .locked-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); color: #ff4444; display: flex; align-items: center; justify-content: center; font-size: 0.6em; font-family: Orbitron; z-index: 5; text-align: center; }
+        .buy-btn { background: transparent; color: #4a9d6f; border: 1px solid #4a9d6f; padding: 6px; font-size: 0.7em; cursor: pointer; width: 100%; font-weight: bold; margin-top: 5px; }
+
+        .mission-card { background: #111; padding: 10px; margin-bottom: 10px; position: relative; border-radius: 4px; border-left: 4px solid #ffb703; transition: 0.3s; }
+        .mission-card h4 { font-size: 0.65em; color: #e0e0e0; margin-bottom: 4px; text-transform: uppercase; }
+        .notification { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #ffb703; color: #000; padding: 10px 30px; font-weight: bold; display: none; z-index: 2000; }
+
+        #fullscreen-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000; z-index: 10000; display: none; align-items: center; justify-content: center; }
+        #fullscreen-canvas { width: 90vmin; height: 90vmin; border: 5px solid #2d5a41; }
+        .close-fs { position: absolute; top: 20px; right: 20px; color: #ff4444; font-family: Orbitron; cursor: pointer; font-size: 2em; }
+    </style>
+</head>
+<body onclick="handleFirstInteraction()">
+
+    <div id="start-screen">
+        <h1 style="color:#ffb703; font-family:Orbitron; margin-bottom:30px; font-size:2.5em;">GENOME LABS</h1>
+        <div class="menu-box">
+            <button class="menu-btn" onclick="startGame(true)">NEW EXPEDITION</button>
+            <button class="menu-btn" onclick="startGame(false)">RESUME MISSION</button>
+        </div>
+    </div>
+
+    <div id="fullscreen-overlay">
+        <div class="close-fs" onclick="closeFullscreen()">×</div>
+        <canvas id="fullscreen-canvas" width="800" height="800"></canvas>
+    </div>
+
+    <div class="container" id="main-game">
+        <header>
+            <div id="storm-warning">TROPICAL STORM DETECTED</div>
+            <h1>JURASSIC WORLD : GENOME LABS</h1>
+            <div class="level-container">
+                <div id="level-fill"></div>
+                <div id="level-text">LEVEL 1</div>
+            </div>
+            <button onclick="resetData()" style="background:none; border:1px solid #f44; color:#f44; font-size:0.5em; padding:2px 5px; cursor:pointer;">RESET DATA</button>
+        </header>
+
+        <div class="stats">
+            <div class="stat-card"><div class="stat-label">Funds</div><div class="stat-value">$<span id="money">0</span></div></div>
+            <div class="stat-card amber-stat"><div class="stat-label">Amber</div><div class="stat-value" style="color:#ffb703"><span id="amber">0</span></div></div>
+            <div class="stat-card sdna-stat"><div class="stat-label">S-DNA</div><div class="stat-value" style="color:#f755a8"><span id="sdna">0</span></div></div>
+            <div class="stat-card"><div class="stat-label">Revenue</div><div class="stat-value">$<span id="income">0</span>/s</div></div>
+            <div class="stat-card"><div class="stat-label">Prestige</div><div class="stat-value" id="prestigeCount">x1</div></div>
+        </div>
+        
+        <div class="game-area">
+            <div class="park-view" style="overflow-y:auto; max-height:800px;"><div class="park-grid" id="parkGrid"></div></div>
+            <div class="sidebar">
+                <div class="tab-nav">
+                    <button class="tab-btn active" id="btn-market" onclick="switchTab('market')">MARKET</button>
+                    <button class="tab-btn" id="btn-amber" onclick="switchTab('amber-tab')">AMBER</button>
+                    <button class="tab-btn" id="btn-missions" onclick="switchTab('missions')">MISSIONS</button>
+                    <button class="tab-btn" id="btn-hatchery" onclick="switchTab('hatchery')">PARK</button>
+                    <button class="tab-btn" id="btn-fusion" onclick="switchTab('fusion-lab')">FUSION</button>
+                    <button class="tab-btn" id="btn-super" onclick="switchTab('super-lab')">SUPER</button>
+                </div>
+                <div class="tab-content">
+                    <div id="market" class="tab-pane active"></div>
+                    <div id="amber-tab" class="tab-pane"></div>
+                    <div id="missions" class="tab-pane">
+                        <div class="mission-filter-nav">
+                            <button class="filter-btn active" id="filter-EXP" onclick="setMissionFilter('EXP')">EXP</button>
+                            <button class="filter-btn" id="filter-AMBER" onclick="setMissionFilter('AMBER')">AMBER</button>
+                            <button class="filter-btn" id="filter-SDNA" onclick="setMissionFilter('SDNA')">S-DNA</button>
+                        </div>
+                        <h3 id="mission-type-header" style="font-size: 0.7em; color: #ffb703; font-family: Orbitron; margin-bottom: 10px; letter-spacing: 2px;">COMMAND CENTER: EXP MISSIONS</h3>
+                        <div id="mission-list"></div>
+                    </div>
+                    <div id="hatchery" class="tab-pane"></div>
+                    <div id="fusion-lab" class="tab-pane">
+                        <div id="fusion-lock" class="locked-overlay" style="position:static; height:150px;">REQUIRES LEVEL 20</div>
+                        <div id="fusion-ui-box" style="display:none; text-align:center;"></div>
+                    </div>
+                    <div id="super-lab" class="tab-pane">
+                        <div id="super-lock" class="locked-overlay" style="position:static; height:150px;">REQUIRES LEVEL 45</div>
+                        <div id="super-ui-box" style="display:none; text-align:center;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="notification" id="notification"></div>
+
+    <script>
+        const sfx = { 
+            click: new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3'), 
+            buy: new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3'), 
+            level: new Audio('https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3'), 
+            bgm: new Audio('https://www.soundhelix.com/examples/mp3/SoundHelix-Song-15.mp3') 
+        };
+        sfx.bgm.loop = true; sfx.bgm.volume = 0.1;
+
+        let game = { level: 1, exp: 0, money: 3000, amber: 0, sdna: 0, slots: Array(50).fill(null), prestige: 1, isStorming: false, lastUpdate: Date.now(), completedMissions: [], rangersHired: true, missionFilter: 'EXP' };
+
+        const starters = [
+            { name: 'Triceratops', family: 'Starter', cost: 100, income: 10, color: '#4a9d6f', speed: 0.8, currency: 'cash', unlockLvl: 1 },
+            { name: 'Dilophosaurus', family: 'Starter', cost: 250, income: 25, color: '#a855f7', speed: 1.2, currency: 'cash', unlockLvl: 1 },
+            { name: 'Gallimimus', family: 'Starter', cost: 400, income: 45, color: '#ffb703', speed: 1.5, currency: 'cash', unlockLvl: 2 },
+            { name: 'Stegosaurus', family: 'Starter', cost: 600, income: 70, color: '#2d5a41', speed: 0.7, currency: 'cash', unlockLvl: 3 },
+            { name: 'Velociraptor', family: 'Starter', cost: 1000, income: 120, color: '#444', speed: 1.8, currency: 'cash', unlockLvl: 5 },
+            { name: 'Spinosaurus', family: 'Starter', cost: 5000, income: 600, color: '#2b580c', speed: 1.1, currency: 'cash', unlockLvl: 10 },
+            { name: 'Tyrannosaurus Rex', family: 'Starter', cost: 15000, income: 1800, color: '#8b0000', speed: 0.9, currency: 'cash', unlockLvl: 15 }
+        ];
+
+        const specialDinos = [
+            { id: 'stegoceratops', name: 'Stegoceratops', type: 'hybrid', cost: 75000, income: 5000, color: '#556b2f', speed: 0.6, level: 20 },
+            { id: 'spinoraptor', name: 'Spinoraptor', type: 'hybrid', cost: 150000, income: 12000, color: '#b8860b', speed: 1.6, level: 25 },
+            { id: 'indominus', name: 'Indominus Rex', type: 'hybrid', cost: 500000, income: 45000, color: '#e0e0e0', speed: 1.4, level: 30 },
+            { id: 'indoraptor', name: 'Indoraptor', type: 'hybrid', cost: 2000000, income: 150000, color: '#000000', speed: 2.2, level: 40 },
+            { id: 'ankylodocus', name: 'Ankylodocus', type: 'super', cost: 50, income: 25000, color: '#8b4513', speed: 0.5, level: 45 },
+            { id: 'ultimasaurus', name: 'Ultimasaurus', type: 'super', cost: 150, income: 80000, color: '#800000', speed: 1.8, level: 50 },
+            { id: 'carnoraptor', name: 'Carnoraptor', type: 'super', cost: 300, income: 180000, color: '#ff4500', speed: 2.0, level: 60 },
+            { id: 'omega09', name: 'Omega 09', type: 'super', cost: 1000, income: 500000, color: '#4b0082', speed: 1.2, level: 75 }
+        ];
+
+        let missions = [];
+        for(let i=1; i<=100; i++) {
+            missions.push({ 
+                id: `exp-${i}`, type: 'EXP', text: `Infrastructure: Accumulate $${(i * 25000).toLocaleString()} in park funding.`, 
+                check: (g) => g.money >= (i * 25000), rewardType: 'exp', rewardVal: i * 500, unlockLvl: i 
+            });
+            missions.push({ 
+                id: `amb-${i}`, type: 'AMBER', text: `Extraction: Secure ${i * 50} Amber pieces from global dig sites.`, 
+                check: (g) => g.amber >= (i * 50), rewardType: 'amber', rewardVal: 100 + (i * 10), unlockLvl: 25 + Math.floor(i/2) 
+            });
+            missions.push({ 
+                id: `dna-${i}`, type: 'SDNA', text: `Genetics: Synthesize ${i * 20} S-DNA for the super-hybrid project.`, 
+                check: (g) => g.sdna >= (i * 20), rewardType: 'sdna', rewardVal: 200, unlockLvl: 50 + Math.floor(i/4) 
+            });
+        }
+
+        const prefixes = ['Mega', 'Titan', 'Proto', 'Para', 'Neo', 'Giga', 'Cryo', 'Deino', 'Bronto', 'Micro'];
+        const suffixes = ['don', 'pus', 'raptor', 'saurus', 'therium', 'teryx', 'gnathus', 'mimus', 'titan', 'ops'];
+        const generated = [];
+        for(let i=0; i<1000; i++) {
+            const isAmber = i % 2 === 0;
+            generated.push({
+                name: prefixes[i%10] + suffixes[Math.floor(i/10)%10] + " " + (i+1), family: prefixes[i%10],
+                cost: isAmber ? (20 + (i * 2)) : (1000 + (i * 150)), income: (i+1) * 20,
+                color: `hsl(${i%360}, 45%, 45%)`, speed: 0.6 + Math.random(), currency: isAmber ? 'amber' : 'cash', unlockLvl: Math.floor(i/8) + 1
+            });
+        }
+        const dinoTypes = [...starters, ...generated];
+
+        function startGame(isNew) {
+            if(!isNew) { const saved = localStorage.getItem('genomeLabsSave'); if(saved) Object.assign(game, JSON.parse(saved)); }
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('main-game').style.display = 'block';
+            sfx.bgm.play(); renderPark(); renderUI(); animate(); startStormCycle();
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            const btn = document.getElementById('btn-' + id.replace('-tab', ''));
+            if(btn) btn.classList.add('active');
+            renderUI();
+        }
+
+        function setMissionFilter(f) {
+            game.missionFilter = f;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('filter-' + f).classList.add('active');
+            
+            const header = document.getElementById('mission-type-header');
+            const accent = (f === 'SDNA') ? '#f755a8' : '#ffb703';
+            header.style.color = accent;
+            header.textContent = `COMMAND CENTER: ${f === 'SDNA' ? 'S-DNA' : f} MISSIONS`;
+            
+            renderUI();
+        }
+
+        function addExp(amount) {
+            game.exp += amount;
+            while (game.exp >= (game.level * 500)) {
+                game.exp -= (game.level * 500);
+                game.level++;
+                sfx.level.play();
+                showNotif(`LEVEL UP! REACHED LEVEL ${game.level}`);
+            }
+        }
+
+        function buyDino(idx) {
+            const type = dinoTypes[idx];
+            if (game.level < type.unlockLvl) return;
+            const canAfford = type.currency === 'cash' ? game.money >= type.cost : game.amber >= type.cost;
+            if (canAfford) {
+                type.currency === 'cash' ? game.money -= type.cost : game.amber -= type.cost;
+                createInstance(type);
+                sfx.buy.play(); renderUI();
+            }
+        }
+
+        function fuseDino(id) {
+            const dino = specialDinos.find(d => d.id === id);
+            if (!dino) return;
+            const canAfford = dino.type === 'hybrid' ? game.money >= dino.cost : game.sdna >= dino.cost;
+            if (canAfford && game.level >= dino.level) {
+                dino.type === 'hybrid' ? game.money -= dino.cost : game.sdna -= dino.cost;
+                createInstance({ ...dino, currency: dino.type === 'super' ? 'sdna' : 'cash' });
+                sfx.buy.play(); renderUI();
+                showNotif(`CREATED ${dino.name.toUpperCase()}`);
+            } else { showNotif("Insufficient Resources or Level"); }
+        }
+
+        function createInstance(type) {
+            let existingIdx = game.slots.findIndex(s => s && s.name === type.name);
+            if (existingIdx !== -1) {
+                game.slots[existingIdx].count = (game.slots[existingIdx].count || 1) + 1;
+                game.slots[existingIdx].instances.push({ x: 125, y: 125, tx: 100, ty: 100 });
+            } else {
+                const slot = game.slots.indexOf(null);
+                if(slot !== -1) {
+                    game.slots[slot] = { ...type, count: 1, instances: [{ x: 125, y: 125, tx: 100, ty: 100 }] };
+                    renderPark();
+                }
+            }
+        }
+
+        function renderUI() {
+            document.getElementById('money').textContent = Math.floor(game.money).toLocaleString();
+            document.getElementById('amber').textContent = Math.floor(game.amber);
+            document.getElementById('sdna').textContent = Math.floor(game.sdna);
+            
+            let totalInc = 0; game.slots.forEach(s => { if(s) totalInc += (s.income * (s.count || 1)); });
+            document.getElementById('income').textContent = Math.floor(totalInc * game.prestige).toLocaleString();
+            
+            const next = game.level * 500;
+            document.getElementById('level-fill').style.width = (game.exp/next)*100 + '%';
+            document.getElementById('level-text').textContent = `LVL ${game.level} (${Math.floor(game.exp)} / ${next})`;
+
+            // Render Hybrids/Super Lab
+            document.getElementById('fusion-lock').style.display = game.level < 20 ? 'flex' : 'none';
+            document.getElementById('fusion-ui-box').style.display = game.level >= 20 ? 'block' : 'none';
+            if(game.level >= 20) {
+                document.getElementById('fusion-ui-box').innerHTML = `<h3>GENETIC HYBRIDS</h3>` + specialDinos.filter(d => d.type === 'hybrid').map(d => `
+                    <div class="shop-item">${game.level < d.level ? `<div class="locked-overlay">LVL ${d.level}</div>` : ''}
+                    <div style="display:flex; justify-content:space-between; font-weight:bold;"><span>${d.name}</span><span style="color:#666;">$${d.income}/s</span></div>
+                    <button class="buy-btn" onclick="fuseDino('${d.id}')">FUSE ($${d.cost.toLocaleString()})</button></div>`).join('');
+            }
+            document.getElementById('super-lock').style.display = game.level < 45 ? 'flex' : 'none';
+            document.getElementById('super-ui-box').style.display = game.level >= 45 ? 'block' : 'none';
+            if(game.level >= 45) {
+                document.getElementById('super-ui-box').innerHTML = `<h3>S-DNA SUPER HYBRIDS</h3>` + specialDinos.filter(d => d.type === 'super').map(d => `
+                    <div class="shop-item" style="border-color:#f755a8;">${game.level < d.level ? `<div class="locked-overlay">LVL ${d.level}</div>` : ''}
+                    <div style="display:flex; justify-content:space-between; font-weight:bold; color:#f755a8;"><span>${d.name}</span><span>$${d.income}/s</span></div>
+                    <button class="buy-btn" style="color:#f755a8; border-color:#f755a8;" onclick="fuseDino('${d.id}')">SEQUENCE (${d.cost} 🧬)</button></div>`).join('');
+            }
+
+            // Render Missions with Dynamic Theming
+            if(document.getElementById('missions').classList.contains('active')) {
+                const f = game.missionFilter;
+                const accent = (f === 'SDNA') ? '#f755a8' : '#ffb703';
+                const filtered = missions.filter(m => m.type === f);
+                
+                document.getElementById('mission-list').innerHTML = filtered.slice(0, 15).map(m => {
+                    const done = game.completedMissions.includes(m.id);
+                    return `<div class="mission-card" style="opacity: ${done ? 0.3 : 1}; border-left-color: ${done ? '#444' : accent}">
+                        ${game.level < m.unlockLvl ? `<div class="locked-overlay">LVL ${m.unlockLvl}</div>` : ''}
+                        <div style="font-size:0.7em; color:${accent}; margin-bottom:4px; font-weight:bold;">${done ? '[COMPLETE]' : '[ACTIVE OBJECTIVE]'}</div>
+                        <h4>${m.text}</h4>
+                        <p style="color:#00ff00; background:rgba(0,0,0,0.5); padding:4px; margin-top:5px; border-radius:3px;">REWARD: +${m.rewardVal.toLocaleString()} ${m.rewardType.toUpperCase()}</p>
+                        ${!done && m.check(game) && game.level >= m.unlockLvl ? `<button class="buy-btn" style="background:${accent}; color:#000; border:none;" onclick="claimMission('${m.id}')">CLAIM</button>` : ''}
+                    </div>`;
+                }).join('');
+            }
+
+            if(document.getElementById('market').classList.contains('active')) renderGroupedMarket('market', 'cash');
+            if(document.getElementById('amber-tab').classList.contains('active')) renderGroupedMarket('amber-tab', 'amber');
+        }
+
+        function renderGroupedMarket(targetId, currencyType) {
+            const container = document.getElementById(targetId);
+            const groups = {};
+            dinoTypes.filter(d => d.currency === currencyType).forEach(d => {
+                const family = d.family || 'Starter';
+                if (!groups[family]) groups[family] = [];
+                groups[family].push(d);
+            });
+            let html = currencyType === 'amber' && game.level < 25 ? '<div class="locked-overlay" style="position:static; height:100px;">LVL 25 REQ</div>' : '';
+            for (const family in groups) {
+                html += `<div class="group-header">${family} GENOMES</div>`;
+                html += groups[family].slice(0, 10).map(d => `
+                    <div class="shop-item">${game.level < d.unlockLvl ? `<div class="locked-overlay">LVL ${d.unlockLvl}</div>` : ''}
+                    <h3>${d.name}</h3><button class="buy-btn" onclick="buyDino(${dinoTypes.indexOf(d)})">${d.currency === 'cash' ? '$'+d.cost.toLocaleString() : d.cost+' AMB'}</button></div>`).join('');
+            }
+            container.innerHTML = html;
+        }
+
+        function claimMission(id) {
+            const m = missions.find(x => x.id === id);
+            if(!m || game.completedMissions.includes(id)) return;
+            game.completedMissions.push(id);
+            if(m.rewardType === 'exp') addExp(m.rewardVal);
+            else if(m.rewardType === 'amber') game.amber += m.rewardVal;
+            else game.sdna += m.rewardVal;
+            renderUI();
+        }
+
+        function renderPark() {
+            document.getElementById('parkGrid').innerHTML = game.slots.map((enc, i) => `
+                <div class="enclosure" onclick="openFullscreen(${i})"><div class="enclosure-label"><span>${enc ? enc.name : 'EMPTY'}</span> <span>${enc ? 'x'+(enc.count || 1) : ''}</span></div>
+                <canvas id="canvas-${i}" width="250" height="250" class="dino-canvas"></canvas></div>`).join('');
+        }
+
+        function animate() {
+            game.slots.forEach((enc, idx) => {
+                if (!enc) return;
+                const canvas = document.getElementById(`canvas-${idx}`);
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0,0,250,250);
+                enc.instances.forEach(dino => {
+                    const dx = dino.tx - dino.x, dy = dino.ty - dino.y, dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < 5) { dino.tx = Math.random() * 200 + 25; dino.ty = Math.random() * 200 + 25; }
+                    else { dino.x += (dx/dist)*enc.speed; dino.y += (dy/dist)*enc.speed; }
+                    ctx.fillStyle = enc.color; ctx.beginPath(); ctx.ellipse(dino.x, dino.y, 10, 6, 0, 0, Math.PI*2); ctx.fill();
+                });
+            });
+            requestAnimationFrame(animate);
+        }
+
+        function startStormCycle() {
+            setInterval(() => {
+                if(!game.isStorming && Math.random() < 0.2) {
+                    game.isStorming = true; document.body.classList.add('storming');
+                    document.getElementById('storm-warning').style.display = 'flex';
+                    setTimeout(() => { game.isStorming = false; document.body.classList.remove('storming'); document.getElementById('storm-warning').style.display = 'none'; }, 20000);
+                }
+            }, 60000);
+        }
+
+        setInterval(() => {
+            const now = Date.now(), dt = (now - game.lastUpdate) / 1000;
+            let inc = 0; game.slots.forEach(s => { if(s) inc += (s.income * (s.count || 1)); });
+            if(game.isStorming) { game.sdna += (inc/10000) * dt; } else { game.money += (inc * game.prestige) * dt; }
+            game.lastUpdate = now; renderUI();
+            if(game.rangersHired) { missions.forEach(m => { if(!game.completedMissions.includes(m.id) && m.check(game) && game.level >= m.unlockLvl) claimMission(m.id); }); }
+        }, 1000);
+
+        function showNotif(m) { const n = document.getElementById('notification'); n.textContent = m; n.style.display='block'; setTimeout(()=>n.style.display='none',3000); }
+        function handleFirstInteraction() { sfx.bgm.play(); }
+        function resetData() { localStorage.removeItem('genomeLabsSave'); location.reload(); }
+        function openFullscreen(idx) { } // Placeholder
+        function closeFullscreen() { } // Placeholder
+    </script>
+</body>
+</html>
